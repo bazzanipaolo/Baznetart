@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<!--
+  produzionilibere - NETART open source
+  Copyright (c) 2026 produzionilibere
+  Licenza MIT: puoi copiare, modificare, pubblicare e riusare questo codice, anche a scopo
+  commerciale, purche' mantieni questo avviso di copyright e il testo della licenza (file LICENSE).
+  Il codice e' fornito "cosi' com'e'", senza alcuna garanzia.
+
+  ATLANTE 4D - CONOSCENZA: trasforma le conversazioni con un'IA in una mappa spaziale.
+  Tutto funziona nel tuo browser: le conversazioni non vengono inviate a nessun server.
+  Opera indipendente, non affiliata a OpenAI. Usa Three.js (licenza MIT), caricata da unpkg.com.
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Atlante 4D · Conoscenza</title>
+<style>
+  html, body { margin:0; height:100%; background:#060814; overflow:hidden; overscroll-behavior:none;
+    font-family:'Courier New',monospace; color:#dfe6ff; -webkit-tap-highlight-color:transparent;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  canvas { display:block; touch-action:none; }
+  button, input, textarea { font-family:inherit; }
+  #hud { position:fixed; top:12px; left:16px; right:70px; pointer-events:none; text-shadow:0 0 10px #000; }
+  #hud h1 { margin:0; font-size:clamp(15px,4.6vw,21px); letter-spacing:3px; font-weight:normal; color:#fff; }
+  #hud small { display:block; margin-top:4px; font-size:10px; letter-spacing:2px; color:#3de0c8; }
+  #stat { margin-top:5px; font-size:11px; letter-spacing:1px; color:#ffd76a; }
+  .round { position:fixed; top:12px; right:12px; width:42px; height:42px; border-radius:50%; font-size:18px; color:#fff; cursor:pointer;
+    background:rgba(10,14,34,.75); border:1px solid #ffd76a; box-shadow:0 0 10px #ffd76a44; }
+  #card { position:fixed; left:50%; bottom:134px; transform:translateX(-50%); width:min(460px,92vw); box-sizing:border-box; display:none;
+    padding:10px 12px; background:rgba(10,14,34,.92); border:1px solid #3de0c8; box-shadow:0 0 16px #3de0c855; z-index:4; }
+  #card .k { font-size:10px; letter-spacing:2px; color:#3de0c8; margin-bottom:3px; }
+  #card .t { font-size:14px; line-height:1.3; color:#fff; margin-bottom:5px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  #card .s { font-size:11px; line-height:1.4; color:#aab6e6; margin-bottom:8px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  #card button { padding:9px 11px; margin-right:6px; font-size:11px; letter-spacing:1px; color:#fff; background:transparent; border:1px solid #3de0c8; cursor:pointer; }
+  #card button.go { background:#3de0c8; color:#060814; }
+  #timeline { position:fixed; left:14px; right:14px; bottom:78px; z-index:3; }
+  #timeline label { display:flex; justify-content:space-between; font-size:10px; letter-spacing:2px; color:#3de0c8; }
+  #timeline input { width:100%; height:26px; accent-color:#ffd76a; margin:2px 0 0; }
+  #bar { position:fixed; bottom:12px; left:50%; transform:translateX(-50%); display:flex; gap:6px; z-index:5; width:min(480px,96vw); justify-content:center; }
+  .tb { flex:1; min-width:0; height:46px; padding:0 4px; font-size:11px; letter-spacing:1px; color:#fff; cursor:pointer;
+    background:rgba(10,14,34,.82); border:1px solid #ffd76a; box-shadow:0 0 8px #ffd76a44; }
+  .tb:active, .tb.on { background:#ffd76a; color:#060814; }
+  #search { position:fixed; top:64px; left:14px; right:14px; display:none; z-index:5; }
+  #search input { width:100%; box-sizing:border-box; padding:11px 12px; font-size:14px; color:#fff; background:rgba(10,14,34,.92); border:1px solid #3de0c8; border-radius:0; -webkit-user-select:text; user-select:text; }
+  #sheet { position:fixed; bottom:132px; left:50%; transform:translateX(-50%); width:min(520px,94vw); box-sizing:border-box; display:none; z-index:6;
+    padding:14px; background:rgba(10,14,34,.95); border:1px solid #ff6bd6; box-shadow:0 0 22px #ff6bd655; }
+  #sheet .row { display:flex; align-items:center; gap:10px; margin-bottom:12px; font-size:11px; letter-spacing:2px; }
+  #sheet .row span { width:112px; flex:none; color:#3de0c8; }
+  #sheet .row b { width:46px; text-align:right; flex:none; font-weight:normal; color:#fff; }
+  #sheet input[type=range] { flex:1; min-width:0; height:28px; accent-color:#ff6bd6; }
+  #sheet .btns { display:flex; flex-wrap:wrap; gap:8px; }
+  #sheet .btns button, .ov .actions button { flex:1 1 44%; min-height:42px; padding:6px; font-size:11px; letter-spacing:1px; color:#fff; background:transparent; border:1px solid #7a6bff; cursor:pointer; }
+  #sheet .btns button:active, .ov .actions button:active { background:#7a6bff; }
+  .ov { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(3,4,12,.86); z-index:30; }
+  .box { position:relative; width:min(600px,94vw); max-height:88vh; overflow:auto; box-sizing:border-box; padding:20px 22px; background:#0a0e22;
+    border:1px solid #ffd76a; box-shadow:0 0 30px #ffd76a44; line-height:1.55; -webkit-user-select:text; user-select:text; }
+  .box h2 { margin:0 0 10px; font-weight:normal; letter-spacing:2px; color:#ffd76a; font-size:17px; }
+  .box h3 { margin:16px 0 6px; font-weight:normal; letter-spacing:2px; color:#3de0c8; font-size:12px; }
+  .box p, .box li { font-size:13px; }
+  .box a { color:#3de0c8; }
+  .box textarea { width:100%; box-sizing:border-box; min-height:110px; padding:10px; font-size:12px; color:#fff; background:#05071a; border:1px solid #3a4478; -webkit-user-select:text; user-select:text; }
+  .box input[type=text] { width:100%; box-sizing:border-box; padding:10px; font-size:13px; color:#fff; background:#05071a; border:1px solid #3a4478; margin-bottom:8px; -webkit-user-select:text; user-select:text; }
+  .ov .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .x { position:absolute; top:6px; right:12px; font-size:22px; color:#ffd76a; cursor:pointer; padding:6px; }
+  .item { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid #1d2448; font-size:12px; }
+  .item input { width:22px; height:22px; accent-color:#3de0c8; flex:none; }
+  .item .n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .item .n small { display:block; color:#7f8cc0; font-size:10px; }
+  .item button { flex:none; padding:7px 9px; color:#ff8a8a; background:transparent; border:1px solid #ff8a8a; font-size:11px; cursor:pointer; }
+  .msg { white-space:pre-wrap; font-size:13px; padding:10px 12px; margin:8px 0; border-left:3px solid #3de0c8; background:#0e1330; }
+  .msg.u { border-color:#ffd76a; }
+  .chip2 { display:inline-block; margin:3px 6px 3px 0; padding:5px 9px; font-size:11px; color:#fff; border:1px solid #7a6bff; cursor:pointer; }
+  #toast { position:fixed; top:70px; left:50%; transform:translateX(-50%); max-width:90vw; padding:9px 14px; font-size:12px; color:#060814; background:#ffd76a; display:none; z-index:60; }
+</style>
+</head>
+<body>
+<div id="hud"><h1>ＡＴＬＡＮＴＥ　４Ｄ</h1><small>LA CONOSCENZA CHE NASCE DAL DIALOGO CON L'IA</small><div id="stat"></div></div>
+<button class="round" id="bTools" title="Strumenti per ChatGPT">⚙</button>
+<div id="search"><input id="q" type="text" placeholder="Cerca un concetto o una parola…" autocomplete="off"></div>
+
+<div id="card"><div class="k" id="cK"></div><div class="t" id="cT"></div><div class="s" id="cS"></div>
+  <button class="go" id="cRead">LEGGI ▸</button><button id="cIso">ISOLA</button><button id="cStar">☆</button></div>
+<div id="timeline"><label><span>TEMPO · LA CONVERSAZIONE CRESCE</span><span id="tlab">tutto</span></label>
+  <input id="tl" type="range" min="0" max="1000" value="1000"></div>
+<div id="sheet">
+  <div class="row"><span>ROTAZIONE 4D</span><input id="sRot" type="range" min="0" max="2" step="0.05" value="1"><b id="vRot">1.0</b></div>
+  <div class="row"><span>ESTRUSIONE W</span><input id="sExt" type="range" min="0" max="2" step="0.05" value="1"><b id="vExt">1.0</b></div>
+  <div class="btns">
+    <button id="bLabels">ETICHETTE: SI</button><button id="bShuffle">⟳ RIMESCOLA</button>
+    <button id="bReset4">↺ RESET 4D</button><button id="bExport">⬇ ESPORTA MAPPA</button>
+  </div>
+</div>
+<div id="bar">
+  <button class="tb" id="bLib">☰<br>ARCHIVIO</button>
+  <button class="tb" id="bPlay">▶<br>RIAVVOLGI</button>
+  <button class="tb" id="bFind">⌕<br>CERCA</button>
+  <button class="tb" id="bView">◉<br>SPAZIO</button>
+  <button class="tb" id="bGear">☷<br>VISTA 4D</button>
+</div>
+<div id="toast"></div>
+
+<div class="ov" id="welcome"><div class="box">
+  <h2>Dalla conversazione alla mappa</h2>
+  <p>Una chat è una striscia lineare: le idee scorrono e si perdono. Qui ogni scambio con l'IA diventa un <b>nodo</b>, i concetti che tornano diventano <b>nodi più grandi</b> che li collegano, e il <b>tempo</b> è la quarta dimensione: puoi riavvolgere la conversazione e guardare la conoscenza che cresce.</p>
+  <p><small>Tutto resta nel tuo browser: nessuna conversazione viene inviata a un server.</small></p>
+  <div class="actions"><button id="wDemo">▶ PROVA CON UN ESEMPIO</button><button id="wPaste">INCOLLA UNA CONVERSAZIONE</button><button id="wTools">COLLEGA CHATGPT</button></div>
+</div></div>
+
+<div class="ov" id="lib"><div class="box"><span class="x" id="libX">✕</span>
+  <h2>Archivio delle conversazioni</h2>
+  <div id="libList"></div>
+  <div class="actions">
+    <button id="aPaste">＋ INCOLLA TESTO</button><button id="aFile">📁 CARICA FILE</button>
+    <button id="aClip">📋 DA APPUNTI</button><button id="aImport">⬆ IMPORTA MAPPA</button>
+    <button id="aClear">🗑 SVUOTA TUTTO</button>
+  </div>
+  <input type="file" id="file" accept=".json,.txt,.md,.html,.csv" style="display:none">
+</div></div>
+
+<div class="ov" id="paste"><div class="box"><span class="x" id="pasteX">✕</span>
+  <h2>Incolla una conversazione</h2>
+  <p>Seleziona tutto il testo della chat in ChatGPT, copialo e incollalo qui. Riconosco i separatori "Hai detto:" / "ChatGPT ha detto:" ("You said:" / "ChatGPT said:"). Va bene anche un JSON di esportazione o il testo di un qualsiasi documento.</p>
+  <input type="text" id="pTitle" placeholder="Titolo (facoltativo)">
+  <textarea id="pText" placeholder="Incolla qui…"></textarea>
+  <div class="actions"><button id="pAdd">AGGIUNGI ALL'ATLANTE</button></div>
+</div></div>
+
+<div class="ov" id="pick"><div class="box"><span class="x" id="pickX">✕</span>
+  <h2>Quali conversazioni aggiungere?</h2>
+  <div id="pickList"></div>
+  <div class="actions"><button id="pickAdd">AGGIUNGI SELEZIONATE</button></div>
+</div></div>
+
+<div class="ov" id="tools"><div class="box"><span class="x" id="toolsX">✕</span>
+  <h2>Collega ChatGPT</h2>
+  <h3>1 · ISTRUZIONI PERSONALIZZATE (consigliato)</h3>
+  <p>In ChatGPT: Impostazioni → Personalizzazione → Istruzioni personalizzate. Incolla questo testo: ChatGPT aggiungerà in fondo a ogni risposta una riga con tema, concetti e legami, e l'Atlante la usa per costruire una mappa molto più precisa.</p>
+  <textarea id="tInstr" readonly></textarea>
+  <div class="actions"><button id="tCopyI">COPIA LE ISTRUZIONI</button></div>
+  <h3>2 · PORTARE LA CONVERSAZIONE NELL'ATLANTE</h3>
+  <p><b>Il metodo più semplice:</b> in ChatGPT seleziona tutto il testo della chat, copialo, poi qui apri ARCHIVIO → "Da appunti" (oppure "Incolla testo").</p>
+  <p><small>Nell'app ChatGPT per telefono non si può selezionare tutta la chat: apri chatgpt.com dal browser, oppure usa l'esportazione ufficiale (punto 3).</small></p>
+  <p><b>Segnalibro (facoltativo):</b> un segnalibro che legge la chat aperta in ChatGPT e la invia qui con un tocco. Crea un segnalibro qualsiasi, poi sostituisci il suo indirizzo con il codice qui sotto. Se ChatGPT blocca i segnalibri, usa il metodo precedente.</p>
+  <textarea id="tBook" readonly></textarea>
+  <div class="actions"><button id="tCopyB">COPIA IL SEGNALIBRO</button></div>
+  <h3>3 · ESPORTAZIONE UFFICIALE</h3>
+  <p>ChatGPT → Impostazioni → Controlli dati → Esporta dati. Dal file ricevuto apri <i>conversations.json</i> con "Carica file" nell'archivio: potrai scegliere quali conversazioni aggiungere.</p>
+  <h3>PRIVACY E REGOLE</h3>
+  <p>Questa pagina elabora tutto in locale e non invia nulla a nessuno. Non è affiliata a OpenAI. Usala solo con le tue conversazioni e rispetta le condizioni d'uso di ChatGPT: il segnalibro legge solo la chat che hai aperto, quando lo tocchi tu.</p>
+</div></div>
+
+<div class="ov" id="reader"><div class="box"><span class="x" id="readerX">✕</span><div id="content"></div></div></div>
+
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script>
+// ---- NUCLEO ----
+// Tutto cio' che segue non dipende dal browser: lettura delle conversazioni, analisi del testo,
+// costruzione del grafo (scambi, concetti, legami, tempo) e simulazione a forze per la posizione.
+const TAU = Math.PI * 2;
+const MAX_TURNS = 180, MAX_CONCEPTS = 48;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clamp01 = v => clamp(v, 0, 1);
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function seeded(seed) {
+  return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+const cap = s => { s = String(s).trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// --- lettura delle conversazioni ---
+const USER_LABELS = ['hai detto', 'tu', 'you said', 'you', 'utente', 'user', 'io'];
+const ROLE_RE = /^\s*(hai detto|tu|you said|you|utente|user|io|chatgpt ha detto|chatgpt said|chatgpt|assistant|assistente|claude|ia|ai)\s*:?\s*$/i;
+const roleOf = label => USER_LABELS.includes(String(label).trim().toLowerCase()) ? 'user' : 'assistant';
+function parseTranscript(text) {
+  const lines = String(text).replace(/\r/g, '').split('\n'), msgs = [];
+  let cur = null;
+  for (const ln of lines) {
+    const m = ln.match(ROLE_RE);
+    if (m) { if (cur) msgs.push(cur); cur = { role: roleOf(m[1]), text: '' }; }
+    else if (cur) cur.text += ln + '\n';
+  }
+  if (cur) msgs.push(cur);
+  const out = msgs.map(m => ({ role:m.role, text:m.text.trim() })).filter(m => m.text);
+  if (out.length >= 2) return out;
+  // senza separatori: ogni paragrafo diventa un nodo
+  return String(text).split(/\n\s*\n+/).map(t => t.trim()).filter(t => t.length > 20).map(t => ({ role:'note', text:t }));
+}
+function parseExport(data) {             // formato ufficiale di "Esporta dati" di ChatGPT
+  const arr = Array.isArray(data) ? data : [data], out = [];
+  arr.forEach(c => {
+    if (!c || typeof c !== 'object' || !c.mapping) return;
+    const chain = []; let id = c.current_node || Object.keys(c.mapping).find(k => !((c.mapping[k].children || []).length)), guard = 0;
+    while (id && c.mapping[id] && guard++ < 5000) { chain.push(c.mapping[id]); id = c.mapping[id].parent; }
+    chain.reverse();
+    const msgs = [];
+    chain.forEach(n => {
+      const m = n.message; if (!m || !m.author) return;
+      const role = m.author.role; if (role !== 'user' && role !== 'assistant') return;
+      const parts = (m.content && m.content.parts) || [];
+      let text = parts.filter(p => typeof p === 'string').join('\n').trim();
+      if (!text && m.content && typeof m.content.text === 'string') text = m.content.text.trim();
+      if (text) msgs.push({ role, text });
+    });
+    if (msgs.length) out.push({ title: String(c.title || 'Senza titolo'), source:'', messages: msgs, created: c.create_time ? c.create_time * 1000 : 0 });
+  });
+  return out;
+}
+function parseAny(raw, titleHint) {
+  const s = String(raw).trim();
+  if (s[0] === '{' || s[0] === '[') {
+    try {
+      const data = JSON.parse(s), ex = parseExport(data);
+      if (ex.length) return ex;
+      const arr = Array.isArray(data) ? data : [data];
+      const own = arr.filter(c => c && Array.isArray(c.messages)).map(c => ({
+        title: String(c.title || titleHint || 'Conversazione'), source: String(c.source || ''),
+        messages: c.messages.filter(m => m && typeof m.text === 'string' && m.text.trim())
+          .map(m => ({ role: m.role === 'user' || m.role === 'assistant' ? m.role : 'note', text: m.text.trim() })) })).filter(c => c.messages.length);
+      if (own.length) return own;
+    } catch (e) { /* non e' JSON valido: lo trattiamo come testo */ }
+  }
+  const msgs = parseTranscript(s);
+  return msgs.length ? [{ title: titleHint || 'Conversazione incollata', source:'', messages: msgs }] : [];
+}
+// riga strutturata chiesta a ChatGPT:  ATLANTE | tema: ... | concetti: a, b | legami: a > b; b > c
+const ATL_RE = /^[\s>*_`#-]*ATLANTE[\s*_`]*\|(.*)$/im;
+function parseAtlas(text) {
+  const m = String(text).match(ATL_RE);
+  if (!m) return { clean:String(text), atl:null };
+  const atl = { tema:'', concetti:[], legami:[] };
+  m[1].replace(/[*_`]+\s*$/, '').split('|').forEach(p => {
+    const mm = p.trim().match(/^([a-zA-Z]+)\s*:\s*(.*)$/); if (!mm) return;
+    const k = mm[1].toLowerCase(), v = mm[2].trim();
+    if (k === 'tema') atl.tema = v;
+    else if (k === 'concetti') atl.concetti = v.split(',').map(s => s.trim()).filter(Boolean).slice(0, 12);
+    else if (k === 'legami') atl.legami = v.split(';').map(s => s.split('>').map(x => x.trim())).filter(a => a.length === 2 && a[0] && a[1]).slice(0, 12);
+  });
+  return { clean: String(text).replace(ATL_RE, '').trim(), atl };
+}
+const mergeAtl = (a, b) => (!a && !b) ? null : { tema: (b && b.tema) || (a && a.tema) || '',
+  concetti: [...((a && a.concetti) || []), ...((b && b.concetti) || [])], legami: [...((a && a.legami) || []), ...((b && b.legami) || [])] };
+
+// --- analisi del testo (TF-IDF, locale) ---
+const STOP = new Set(('il lo la i gli le un uno una di a da in con su per tra fra e ed o ma se che chi cui non più meno come anche già ancora molto molta molti molte poco poca pochi tanto tanta tutti tutto tutta tutte ogni alcuni alcune qualche questo questa questi queste quello quella quelli quelle quel essere sono sei siamo siete era erano sarà saranno sia siano stato stati stata state stare sta stanno fare fa fanno fatto faccio fai avere ho hai ha abbiamo avete hanno aveva avevano avrà può puoi posso possono possiamo potrebbe potrebbero deve devi devo devono dobbiamo dopo prima durante mentre quando dove perché perche perchè quindi però invece cioè ad al allo alla ai agli alle del dello della dei degli delle dal dallo dalla dai dagli dalle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle col coi mi ti ci vi si me te lui lei noi voi loro mio mia miei mie tuo tua tuoi tue suo sua suoi sue nostro nostra nostri nostre vostro vostra vostri vostre ok grazie prego ciao certo certamente ecco vuoi vuole voglio vorrei volevo fammi dammi dimmi dici dice dire così cosi allora ora adesso sempre mai spesso qui qua sopra sotto dentro fuori verso senza solo soltanto oppure ovvero ossia infatti dunque inoltre oltre circa tipo esempio magari proprio stesso stessa stessi stesse altro altra altri altre nessuno nessuna niente nulla cosa cose modo parte volta volte prima seconda terza quarta quinta primo secondo terzo quarto quinto due tre quattro cinque sette otto nove dieci ' +
+  'the an of to in on for and or but is are was were be been being it its this that these those with as at by from not no yes do does did done can could would should will shall may might must have has had you he she we they him her us them my your his our their what which who whom how when where why there here so if then than also just very more most some any all each other such into over under about up down out off again once only own same too both few many much one two').split(' '));
+const stem = w => w.length > 5 ? w.replace(/(mente|zioni|zione|ità|ismo|isti|ista|are|ere|ire|ato|ati|ata|ate|[aeio])$/, '') : w;
+function tokens(text) {
+  return (String(text).toLowerCase().replace(/['’`]/g, ' ').match(/[a-zàèéìíòóùúçñ][a-zàèéìíòóùúçñ0-9]{2,}/g) || []).filter(w => !STOP.has(w));
+}
+function analyze(turns) {
+  const df = new Map(), surface = new Map();
+  turns.forEach(t => {
+    const tf = new Map();
+    tokens(t.text).forEach(w => {
+      const s = stem(w); tf.set(s, (tf.get(s) || 0) + 1);
+      let sm = surface.get(s); if (!sm) { sm = new Map(); surface.set(s, sm); } sm.set(w, (sm.get(w) || 0) + 1);
+    });
+    t.tf = tf; tf.forEach((_, s) => df.set(s, (df.get(s) || 0) + 1));
+  });
+  const N = Math.max(1, turns.length), idf = s => Math.log(1 + N / (df.get(s) || 1));
+  turns.forEach(t => {
+    t.vec = new Map(); let norm = 0;
+    t.tf.forEach((c, s) => { const v = (1 + Math.log(c)) * idf(s); t.vec.set(s, v); norm += v * v; });
+    norm = Math.sqrt(norm) || 1; t.vec.forEach((v, s) => t.vec.set(s, v / norm));
+  });
+  const label = s => { let best = s, bc = -1; (surface.get(s) || new Map()).forEach((c, w) => { if (c > bc) { bc = c; best = w; } }); return cap(best); };
+  return { df, label };
+}
+function cosine(a, b) { let s = 0; const [x, y] = a.size < b.size ? [a, b] : [b, a]; x.forEach((v, k) => { const o = y.get(k); if (o) s += v * o; }); return s; }
+
+// --- scambi (domanda + risposta), concetti, grafo ---
+function makeTurns(convs) {
+  let turns = [];
+  convs.slice().sort((a, b) => (a.added || 0) - (b.added || 0)).forEach(cv => {
+    const msgs = cv.messages; let i = 0, n = 0;
+    while (i < msgs.length) {
+      const m = msgs[i]; let u = '', a = '';
+      if (m.role === 'user') { u = m.text; i++; while (i < msgs.length && msgs[i].role === 'assistant') { a += (a ? '\n\n' : '') + msgs[i].text; i++; } }
+      else if (m.role === 'assistant') { a = m.text; i++; while (i < msgs.length && msgs[i].role === 'assistant') { a += '\n\n' + msgs[i].text; i++; } }
+      else { a = m.text; i++; }
+      const pu = parseAtlas(u), pa = parseAtlas(a);
+      turns.push({ conv: cv, idx: n++, user: pu.clean, ai: pa.clean, atl: mergeAtl(pu.atl, pa.atl), text: (pu.clean + '\n' + pa.clean).trim().slice(0, 4000) });
+    }
+  });
+  const total = turns.length;
+  if (turns.length > MAX_TURNS) {      // troppi scambi: ne tengo MAX_TURNS distribuiti su tutto il periodo
+    const L = turns.length;
+    turns = turns.filter((_, i) => Math.floor(i * MAX_TURNS / L) !== Math.floor((i - 1) * MAX_TURNS / L));
+  }
+  turns.forEach((t, i) => { t.t = turns.length > 1 ? i / (turns.length - 1) : 0.5; });
+  turns.total = total;
+  return turns;
+}
+const conceptKey = name => { const tk = tokens(name); return tk.length === 1 ? 'k:' + stem(tk[0]) : 'x:' + String(name).toLowerCase().replace(/\s+/g, ' ').trim(); };
+function buildConcepts(turns, an) {
+  const C = new Map();
+  const ensure = (key, label, explicit) => {
+    let c = C.get(key);
+    if (!c) { c = { key, label, explicit:false, ts:new Set(), score:0 }; C.set(key, c); }
+    if (explicit) { c.explicit = true; c.label = label; }
+    return c;
+  };
+  turns.forEach((t, ti) => { if (t.atl) {
+    t.atl.concetti.forEach(n => { const c = ensure(conceptKey(n), cap(n), true); c.ts.add(ti); c.score += 3; });
+    t.atl.legami.forEach(([a, b]) => { ensure(conceptKey(a), cap(a), true); ensure(conceptKey(b), cap(b), true); });
+  } });
+  const frag = new Set();   // le parole di un concetto esplicito a piu' parole non diventano concetti a se' stanti
+  turns.forEach(t => { if (t.atl) t.atl.concetti.forEach(n => { const tk = tokens(n); if (tk.length > 1) tk.forEach(w => frag.add(stem(w))); }); });
+  const minDf = turns.length >= 8 ? 2 : 1, score = new Map(), limit = clamp(turns.length * 3 + 8, 14, MAX_CONCEPTS);
+  turns.forEach(t => t.vec.forEach((v, s) => score.set(s, (score.get(s) || 0) + v)));
+  [...score.entries()].filter(([s]) => (an.df.get(s) || 0) >= minDf && !frag.has(s)).sort((a, b) => b[1] - a[1]).slice(0, MAX_CONCEPTS)
+    .forEach(([s, sc]) => { const c = ensure('k:' + s, an.label(s), false); c.score += sc; });
+  turns.forEach((t, ti) => C.forEach(c => {
+    const hit = c.key[0] === 'k' ? t.tf.has(c.key.slice(2)) : t.text.toLowerCase().includes(c.key.slice(2));
+    if (hit) c.ts.add(ti);
+  }));
+  return [...C.values()].filter(c => c.ts.size > 0)
+    .sort((a, b) => (b.explicit - a.explicit) || (b.score + b.ts.size) - (a.score + a.ts.size)).slice(0, limit);
+}
+function buildGraph(convs) {
+  const turns = makeTurns(convs);
+  if (!turns.length) return { nodes:[], edges:[], adj:[], turns:[], nC:0 };
+  const an = analyze(turns); let concepts = buildConcepts(turns, an);
+  // ogni scambio si collega al massimo a 6 concetti (prima quelli indicati da ChatGPT, poi i piu' pesanti): la mappa resta leggibile
+  const wOf = (c, ti) => c.key[0] === 'k' ? Math.max(0.15, turns[ti].vec.get(c.key.slice(2)) || 0.15) : 0.6;
+  const perTurn = turns.map(() => []);
+  concepts.forEach((c, ci) => c.ts.forEach(ti => perTurn[ti].push({ ci, w:wOf(c, ti), ex:c.explicit ? 1 : 0 })));
+  concepts.forEach(c => { c.ts = new Set(); });
+  perTurn.forEach((l, ti) => l.sort((a, b) => (b.ex - a.ex) || (b.w - a.w)).slice(0, 6).forEach(o => concepts[o.ci].ts.add(ti)));
+  concepts = concepts.filter(c => c.ts.size > 0);
+  const nodes = [], edges = [], seen = new Set();
+  const addEdge = (a, b, kind, w, len, k) => { const id = Math.min(a, b) + '_' + Math.max(a, b) + kind; if (a === b || seen.has(id)) return; seen.add(id); edges.push({ a, b, kind, w, len, k }); };
+  concepts.forEach(c => nodes.push({ type:'c', key:c.key, label:c.label, explicit:c.explicit, ts:[], t:1, text:'', theme:'', rep:2.6, size:2 }));
+  const cIdx = new Map(concepts.map((c, i) => [c.key, i])), base = nodes.length;
+  turns.forEach(t => {
+    const first = (t.user || t.ai).split('\n').find(l => l.trim()) || '';
+    nodes.push({ type:'t', key:'t:' + hash(t.text), label:first.trim().slice(0, 80) || 'Scambio', text:t.text, user:t.user, ai:t.ai,
+      conv:t.conv.title, convId:t.conv.id, idx:t.idx, t:t.t, cw:[], theme:'', rep:1, size:0.9 + Math.min(0.9, t.text.length / 2500), tema:(t.atl && t.atl.tema) || '' });
+  });
+  concepts.forEach((c, ci) => c.ts.forEach(ti => {
+    const w = c.key[0] === 'k' ? Math.max(0.15, turns[ti].vec.get(c.key.slice(2)) || 0.15) : 0.6;
+    addEdge(ci, base + ti, 'tc', w, 3.2 + 3 * (1 - Math.min(1, w)), 0.05 + 0.1 * Math.min(1, w));
+    nodes[ci].ts.push(base + ti); nodes[base + ti].cw.push([ci, w]);
+    nodes[ci].t = Math.min(nodes[ci].t, nodes[base + ti].t);
+  }));
+  turns.forEach(t => { if (t.atl) t.atl.legami.forEach(([a, b]) => { const x = cIdx.get(conceptKey(a)), y = cIdx.get(conceptKey(b)); if (x !== undefined && y !== undefined) addEdge(x, y, 'cc', 1, 6, 0.04); }); });
+  for (let i = 0; i + 1 < turns.length; i++) if (turns[i].conv === turns[i + 1].conv) addEdge(base + i, base + i + 1, 'seq', 0.3, 3.5, 0.02);
+  turns.forEach((t, i) => {            // i due scambi piu' simili tra loro
+    const sims = [];
+    for (let j = 0; j < turns.length; j++) if (j !== i) { const s = cosine(t.vec, turns[j].vec); if (s >= 0.1) sims.push([j, s]); }
+    sims.sort((a, b) => b[1] - a[1]).slice(0, 2).filter(([, sv], k) => k === 0 || sv >= 0.2).forEach(([j, s]) => addEdge(base + i, base + j, 'sim', s, 5 - 3 * s, 0.03));
+  });
+  nodes.forEach((nd, i) => {           // temi
+    if (nd.type !== 't') return;
+    nd.cw.sort((a, b) => b[1] - a[1]);
+    nd.theme = nd.tema || (nd.cw.length ? nodes[nd.cw[0][0]].label : 'Altro');
+  });
+  nodes.forEach(nd => {
+    if (nd.type !== 'c') return;
+    const cnt = new Map(); nd.ts.forEach(ti => cnt.set(nodes[ti].theme, (cnt.get(nodes[ti].theme) || 0) + 1));
+    let best = nd.label, bc = 0; cnt.forEach((c, th) => { if (c > bc) { bc = c; best = th; } });
+    nd.theme = best; nd.size = 2.2 + 0.5 * Math.min(8, nd.ts.length);
+  });
+  nodes.forEach(nd => { nd.hue = (hash(nd.theme.toLowerCase()) % 360) / 360; });
+  const adj = nodes.map(() => []); edges.forEach(e => { adj[e.a].push(e.b); adj[e.b].push(e.a); });
+  const g = { nodes, edges, adj, turns, nC:concepts.length, total:turns.total || turns.length };
+  settle(g);
+  return g;
+}
+
+// --- posizione nello spazio: simulazione a forze 3D ---
+function settle(g) {                   // prima sistemazione immediata; il resto si assesta mentre guardi
+  layoutInit(g); const pre = g.nodes.length > 150 ? 60 : 120;
+  for (let i = 0; i < pre; i++) layoutTick(g, 1 - i / (2 * pre));
+  g.iter = pre;
+}
+function layoutInit(g) {
+  const n = g.nodes.length, rr = seeded(7);
+  g.P = new Float32Array(n * 3); g.V = new Float32Array(n * 3); g.F = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const u = rr() * 2 - 1, a = rr() * TAU, s = Math.sqrt(1 - u * u), r = 6 + rr() * 8;
+    g.P[i*3] = r * s * Math.cos(a); g.P[i*3+1] = r * u; g.P[i*3+2] = r * s * Math.sin(a); }
+  g.iter = 0;
+}
+function layoutTick(g, alpha) {
+  const n = g.nodes.length, P = g.P, V = g.V, F = g.F, nodes = g.nodes, REP = 9;
+  F.fill(0);
+  for (let i = 0; i < n; i++) {
+    const ix = i * 3, mi = nodes[i].rep;
+    for (let j = i + 1; j < n; j++) {
+      const jx = j * 3, dx = P[ix] - P[jx], dy = P[ix+1] - P[jx+1], dz = P[ix+2] - P[jx+2];
+      const r2 = dx*dx + dy*dy + dz*dz + 0.6, f = REP * mi * nodes[j].rep / (r2 * Math.sqrt(r2));
+      const fx = dx * f, fy = dy * f, fz = dz * f;
+      F[ix] += fx; F[ix+1] += fy; F[ix+2] += fz; F[jx] -= fx; F[jx+1] -= fy; F[jx+2] -= fz;
+    }
+  }
+  g.edges.forEach(e => {
+    const a = e.a * 3, b = e.b * 3, dx = P[b] - P[a], dy = P[b+1] - P[a+1], dz = P[b+2] - P[a+2];
+    const r = Math.sqrt(dx*dx + dy*dy + dz*dz) + 0.001, m = (r - e.len) * e.k / r;
+    F[a] += dx * m; F[a+1] += dy * m; F[a+2] += dz * m; F[b] -= dx * m; F[b+1] -= dy * m; F[b+2] -= dz * m;
+  });
+  for (let i = 0; i < n * 3; i++) {
+    F[i] -= P[i] * 0.02;                         // gravita': tiene insieme il tutto
+    V[i] = clamp((V[i] + F[i] * 0.9) * 0.78, -1.5, 1.5);
+    P[i] += V[i] * alpha;
+  }
+}
+// ---- FINE NUCLEO ----
+
+// ====== DATI DI ESEMPIO (conversazione inventata) ======
+function demoConversation() {
+  const T = [
+    ['Cos\'è un solido platonico?', 'Un solido platonico è un poliedro regolare convesso: tutte le facce sono poligoni regolari uguali e in ogni vertice si incontra lo stesso numero di facce. Ne esistono solo cinque: tetraedro, cubo, ottaedro, dodecaedro e icosaedro.\nATLANTE | tema: Geometria | concetti: solido platonico, tetraedro, cubo, ottaedro, dodecaedro, icosaedro | legami: solido platonico > cubo; solido platonico > tetraedro'],
+    ['E cosa c\'entrano con gli elementi?', 'Nel Timeo Platone associa il tetraedro al fuoco, il cubo alla terra, l\'ottaedro all\'aria e l\'icosaedro all\'acqua. Il dodecaedro rappresenta il cosmo intero, la quinta essenza.\nATLANTE | tema: Filosofia | concetti: Platone, elementi, quinta essenza, Timeo | legami: Platone > elementi; elementi > solido platonico'],
+    ['Come si disegna un cubo in quattro dimensioni?', 'Il cubo a quattro dimensioni si chiama tesseratto: ha 16 vertici e 32 spigoli. Lo si disegna proiettandolo in 3D e poi in 2D, come l\'ombra di un cubo su una parete. Ruotando nei piani che coinvolgono la quarta coordinata, le celle interne ed esterne si scambiano.\nATLANTE | tema: Geometria 4D | concetti: tesseratto, proiezione, quarta dimensione, rotazione 4D | legami: cubo > tesseratto; tesseratto > proiezione; rotazione 4D > tesseratto'],
+    ['Perché la quarta dimensione può essere il tempo?', 'Nella relatività il tempo è la quarta coordinata dello spaziotempo. Un oggetto è una forma nello spazio che si estende anche nel tempo: una conversazione, ad esempio, è una forma che cresce turno dopo turno.\nATLANTE | tema: Tempo | concetti: tempo, spaziotempo, quarta dimensione, conversazione | legami: tempo > quarta dimensione; conversazione > tempo'],
+    ['Come uso questa idea per organizzare ciò che imparo con l\'IA?', 'Ogni scambio diventa un nodo. I concetti ricorrenti diventano nodi più grandi che collegano gli scambi. Così una conversazione lineare si trasforma in una mappa: vedi quali idee tornano, quali restano isolate e come la conoscenza è cresciuta nel tempo.\nATLANTE | tema: Mappa della conoscenza | concetti: nodo, concetto ricorrente, mappa, conoscenza, conversazione | legami: conversazione > nodo; nodo > mappa; concetto ricorrente > mappa'],
+    ['Che cosa succede quando ho molte conversazioni?', 'Le conversazioni si fondono nello stesso spazio: i concetti condivisi uniscono argomenti nati in giorni diversi. Si formano ammassi tematici, e i ponti tra ammassi sono spesso le intuizioni più interessanti.\nATLANTE | tema: Mappa della conoscenza | concetti: ammasso tematico, ponte, conoscenza | legami: ammasso tematico > ponte; ponte > conoscenza'],
+    ['Dammi un esempio con l\'alchimia', 'Gli alchimisti vedevano nei quattro elementi e nella quinta essenza un ordine del cosmo. Il Grande Lavoro attraversava quattro fasi: nigredo, albedo, citrinitas, rubedo. Una mappa del sapere si può leggere allo stesso modo: dal materiale grezzo alla sintesi.\nATLANTE | tema: Filosofia | concetti: alchimia, Grande Lavoro, quinta essenza, elementi | legami: alchimia > Grande Lavoro; alchimia > elementi'],
+    ['Quindi i solidi servono da guida?', 'Sì: i cinque solidi possono fare da archetipi dei tipi di pensiero, e le loro versioni 4D mostrano come la stessa forma cambi vista da un\'altra dimensione. Cambiare prospettiva rivela nodi nascosti.\nATLANTE | tema: Mappa della conoscenza | concetti: solido platonico, rotazione 4D, prospettiva | legami: solido platonico > prospettiva; rotazione 4D > prospettiva']
+  ];
+  const messages = []; T.forEach(([u, a]) => { messages.push({ role:'user', text:u }, { role:'assistant', text:a }); });
+  return { title:'ESEMPIO · conversazione inventata', source:'', messages };
+}
+
+// ====== STRUMENTI PER CHATGPT ======
+const INSTRUCTIONS = 'Alla fine di ogni risposta, dopo il testo, aggiungi sempre una sola riga finale in testo semplice (senza grassetto, elenchi o blocchi di codice) in questo formato esatto:\n' +
+  'ATLANTE | tema: <tema in 2-4 parole> | concetti: <da 3 a 6 concetti chiave separati da virgole> | legami: <concetto A> > <concetto B>; <concetto B> > <concetto C>\n' +
+  'Usa sempre gli stessi nomi per gli stessi concetti in tutta la conversazione, al singolare. Un legame "A > B" significa che A porta a B, lo contiene o lo spiega.';
+function bookmarkletCode() {
+  const U = location.href.split('#')[0].split('?')[0];
+  const body = "(function(){var U=" + JSON.stringify(U) + ",o=new URL(U).origin;var m=[].slice.call(document.querySelectorAll('[data-message-author-role]')).map(function(e){return{role:e.getAttribute('data-message-author-role'),text:(e.innerText||'').trim()}}).filter(function(x){return x.text});" +
+    "if(!m.length){alert('Nessun messaggio trovato in questa pagina.');return}var d={title:document.title,source:location.href,messages:m};var w=window.open(U,'atlante4d');" +
+    "if(!w){try{navigator.clipboard.writeText(JSON.stringify(d))}catch(x){}alert('Conversazione copiata negli appunti. Aprila in Atlante 4D e usa Da appunti.');return}" +
+    "var t=setInterval(function(){try{w.postMessage({type:'atlas-ping'},o)}catch(x){}},400);setTimeout(function(){clearInterval(t)},12000);" +
+    "window.addEventListener('message',function f(e){if(e.origin===o&&e.data&&e.data.type==='atlas-ready'){clearInterval(t);w.postMessage({type:'atlas-data',payload:d},o);window.removeEventListener('message',f)}})})()";
+  return 'javascript:' + encodeURIComponent(body);
+}
+
+// ====== ARCHIVIO (salvato nel browser) ======
+const LS_KEY = 'atlante4d-conoscenza-v1';
+let lib = { convs:[], notes:{} };
+try { const raw = localStorage.getItem(LS_KEY); if (raw) { const d = JSON.parse(raw); if (d && Array.isArray(d.convs)) lib = { convs:d.convs, notes:d.notes || {} }; } } catch (e) {}
+const $ = id => document.getElementById(id);
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.display = 'none'; }, 3200); }
+function saveLib() {
+  try { const s = JSON.stringify(lib); if (s.length > 4.6e6) throw new Error('size'); localStorage.setItem(LS_KEY, s); return true; }
+  catch (e) { toast('Archivio pieno o non disponibile: esporta la mappa per non perdere i dati.'); return false; }
+}
+function addConv(c) {
+  const messages = c.messages.map(m => ({ role:m.role, text:String(m.text).slice(0, 6000) })).slice(0, 600);
+  if (!messages.length) return false;
+  const key = hash(String(c.title) + '|' + messages[0].text.slice(0, 200));
+  const old = lib.convs.find(x => x.key === key);
+  if (old) { old.messages = messages; old.title = String(c.title).slice(0, 120); return 'aggiornata'; }
+  lib.convs.push({ id:'c' + key.toString(36) + Date.now().toString(36), key, title:String(c.title).slice(0, 120), source:String(c.source || '').slice(0, 300),
+    added: Date.now() + lib.convs.length, on:true, messages });
+  return 'aggiunta';
+}
+function addMany(list) {
+  let n = 0, u = 0; list.forEach(c => { const r = addConv(c); if (r === 'aggiunta') n++; else if (r) u++; });
+  saveLib(); rebuild(true); renderLib();
+  toast(n || u ? (n ? n + ' conversazion' + (n > 1 ? 'i aggiunte' : 'e aggiunta') : '') + (n && u ? ' · ' : '') + (u ? u + ' aggiornat' + (u > 1 ? 'e' : 'a') : '') : 'Nessuna conversazione trovata nel testo.');
+}
+
+// ====== SCENA ======
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x060814);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 800);
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+const canvas = renderer.domElement;
+function radialTex(draw) { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); return new THREE.CanvasTexture(c); }
+const glowTex = radialTex(g => { const r = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,0.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+const ringTex = radialTex(g => { g.strokeStyle = '#ffd76a'; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 52, 0, TAU); g.stroke(); });
+{
+  const n = 700, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, t = Math.random() * TAU, s = Math.sqrt(1 - u * u), r = 220 + Math.random() * 120;
+    a[i*3] = r * s * Math.cos(t); a[i*3+1] = r * u; a[i*3+2] = r * s * Math.sin(t); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0xb8c4ff, size:1.5, sizeAttenuation:false, transparent:true, opacity:0.7 })));
+}
+const root = new THREE.Group(); scene.add(root);
+const ringSel = new THREE.Sprite(new THREE.SpriteMaterial({ map:ringTex, transparent:true, depthTest:false, depthWrite:false }));
+ringSel.visible = false; scene.add(ringSel);
+let graph = null, sprites = [], labels = [], lineSeg = null, linePos = null, lineCol = null, X = null, Y = null, Z = null, Dp = null, vis = null, dim = null;
+const tmpC = new THREE.Color();
+function labelSprite(text) {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 64; const x = c.getContext('2d');
+  x.font = 'bold 30px Courier New'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 6; x.strokeStyle = '#060814'; x.fillStyle = '#ffffff';
+  const t = text.length > 22 ? text.slice(0, 21) + '…' : text; x.strokeText(t, 160, 34); x.fillText(t, 160, 34);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(c), transparent:true, depthTest:false, depthWrite:false }));
+  s.scale.set(7, 1.4, 1); return s;
+}
+function disposeSprites() {
+  sprites.forEach(s => { root.remove(s); s.material.dispose(); });
+  labels.forEach(s => { if (!s) return; root.remove(s); if (s.material.map) s.material.map.dispose(); s.material.dispose(); });
+  if (lineSeg) { root.remove(lineSeg); lineSeg.geometry.dispose(); lineSeg.material.dispose(); }
+  sprites = []; labels = []; lineSeg = null;
+}
+function buildScene() {
+  disposeSprites();
+  if (!graph || !graph.nodes.length) return;
+  const n = graph.nodes.length;
+  graph.nodes.forEach((nd, i) => {
+    tmpC.setHSL(nd.hue, nd.type === 'c' ? 0.7 : 0.55, nd.type === 'c' ? 0.62 : 0.66);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:glowTex, color:tmpC.clone(), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
+    s.userData = { i }; root.add(s); sprites.push(s);
+    labels.push(null);
+    if (nd.type === 'c') { const l = labelSprite(nd.label); root.add(l); labels[i] = l; }
+  });
+  const E = graph.edges.length;
+  linePos = new Float32Array(E * 6); lineCol = new Float32Array(E * 6);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(linePos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(lineCol, 3));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 400);
+  lineSeg = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors:true, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false }));
+  root.add(lineSeg);
+  X = new Float32Array(n); Y = new Float32Array(n); Z = new Float32Array(n); Dp = new Float32Array(n); vis = new Float32Array(n); dim = new Float32Array(n);
+}
+
+// ====== STATO DELL'INTERFACCIA ======
+let sel = -1, isolateSet = null, query = '', timeCut = 1, playing = false, showLabels = true;
+let userXW = 0, userYW = 0, rotAmp = 1, ext = 1, viewIdx = 0, goalXW = 0, goalYW = 0, goalExt = 1;
+const keyOfNode = nd => nd.type === 'c' ? 'c:' + nd.key : nd.key;
+const noteOf = nd => lib.notes[keyOfNode(nd)] || {};
+function rebuild(keepView) {
+  const on = lib.convs.filter(c => c.on);
+  graph = on.length ? buildGraph(on) : null;
+  buildScene(); sel = -1; isolateSet = null; ringSel.visible = false; $('card').style.display = 'none';
+  const nT = graph ? graph.turns.length : 0, nC = graph ? graph.nC : 0;
+  $('stat').textContent = graph ? nT + ' scambi' + (graph.total > nT ? ' (campione di ' + graph.total + ')' : '') + ' · ' + nC + ' concetti · ' + on.length + ' conversazion' + (on.length > 1 ? 'i' : 'e') : 'Nessuna conversazione';
+  if (graph && !keepView) resetView(); else if (graph) fitRadius();
+  $('welcome').style.display = (!lib.convs.length && $('tools').style.display !== 'flex') ? 'flex' : 'none';
+}
+
+// ====== CAMERA E COMANDI TOUCH ======
+let theta = 0.6, phi = 1.15, radius = 40, radiusGoal = 40, vTheta = 0, vPhi = 0, idle = 0;
+const camLook = new THREE.Vector3(), goalLook = new THREE.Vector3();
+function fitRadius() {
+  let m = 1; if (graph) { const P = graph.P; for (let i = 0; i < graph.nodes.length; i++) m = Math.max(m, Math.hypot(P[i*3], P[i*3+1], P[i*3+2])); }
+  radiusGoal = clamp(m * 2.5, 26, 95) * (innerWidth < innerHeight ? 1.25 : 1);
+}
+function resetView() { theta = 0.6; phi = 1.15; userXW = userYW = 0; goalXW = goalYW = 0; goalExt = ext; viewIdx = 0; setViewLabel(); fitRadius(); goalLook.set(0, 0, 0); }
+const VIEWS = [['SPAZIO', 0, 0, 1], ['TEMPO', Math.PI / 2, 0, 1.6], ['MISTA', 0.9, 0.5, 1.3]];
+function setViewLabel() { $('bView').innerHTML = '◉<br>' + VIEWS[viewIdx][0]; }
+const ptrs = new Map();
+let mode = null, moveDist = 0, downTime = 0, tapX = 0, tapY = 0, pinchDist = 0, midX = 0, midY = 0, lastTapT = 0, lastTapX = 0, lastTapY = 0;
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY }); idle = 0;
+  $('sheet').style.display = 'none';
+  if (ptrs.size === 2) { mode = 'pinch'; const v = [...ptrs.values()]; pinchDist = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y); midX = (v[0].x + v[1].x) / 2; midY = (v[0].y + v[1].y) / 2; return; }
+  if (ptrs.size > 2) return;
+  mode = 'orbit'; moveDist = 0; downTime = performance.now(); tapX = e.clientX; tapY = e.clientY; vTheta = vPhi = 0;
+});
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; idle = 0;
+  if (mode === 'pinch' && ptrs.size === 2) {
+    const v = [...ptrs.values()], d = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y), mx = (v[0].x + v[1].x) / 2, my = (v[0].y + v[1].y) / 2;
+    if (pinchDist > 0 && d > 0) { radius = clamp(radius * pinchDist / d, 6, 140); radiusGoal = radius; }
+    userXW += (mx - midX) * 0.012; userYW += (my - midY) * 0.012; goalXW = userXW; goalYW = userYW;     // due dita: rotazione 4D
+    pinchDist = d; midX = mx; midY = my; return;
+  }
+  moveDist += Math.abs(dx) + Math.abs(dy);
+  if (mode === 'orbit') { vTheta = -dx * 0.006; vPhi = -dy * 0.006; theta += vTheta; phi = clamp(phi + vPhi, 0.2, Math.PI - 0.2); }
+});
+function endPtr(e) {
+  if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId);
+  if (ptrs.size === 0) { if (mode === 'orbit' && moveDist < 8 && performance.now() - downTime < 500) tapAt(tapX, tapY); mode = null; }
+}
+canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('wheel', e => { radius = clamp(radius * (1 + e.deltaY * 0.001), 6, 140); radiusGoal = radius; }, { passive:true });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+const pv = new THREE.Vector3();
+function pickNode(x, y) {                  // il nodo visibile piu' vicino al dito (entro 30 px)
+  if (!graph) return -1;
+  let best = -1, bd = 30 * 30;
+  for (let i = 0; i < graph.nodes.length; i++) {
+    if (vis[i] < 0.5 || dim[i] < 0.5) continue;
+    pv.set(X[i], Y[i], Z[i]).project(camera);
+    if (pv.z > 1 || pv.z < -1) continue;
+    const sx = (pv.x + 1) / 2 * innerWidth, sy = (1 - pv.y) / 2 * innerHeight, d = (sx - x) * (sx - x) + (sy - y) * (sy - y);
+    const r = graph.nodes[i].type === 'c' ? 0.7 : 1;
+    if (d * r < bd) { bd = d * r; best = i; }
+  }
+  return best;
+}
+function tapAt(x, y) {
+  const i = pickNode(x, y);
+  if (i >= 0) { select(i); return; }
+  if (sel >= 0 || isolateSet) { select(-1); isolateSet = null; return; }
+  const now = performance.now();
+  if (now - lastTapT < 320 && Math.hypot(x - lastTapX, y - lastTapY) < 40) { resetView(); lastTapT = 0; }
+  else { lastTapT = now; lastTapX = x; lastTapY = y; }
+}
+function select(i) {
+  sel = i;
+  if (i < 0 || !graph) { ringSel.visible = false; $('card').style.display = 'none'; return; }
+  const nd = graph.nodes[i], nt = noteOf(nd);
+  ringSel.visible = true;
+  $('cK').textContent = nd.type === 'c' ? 'CONCETTO · TEMA: ' + nd.theme.toUpperCase() : 'SCAMBIO ' + (nd.idx + 1) + ' · ' + nd.conv.toUpperCase().slice(0, 40);
+  $('cT').textContent = nd.label;
+  $('cS').textContent = nd.type === 'c' ? 'Compare in ' + nd.ts.length + ' scambi' + (nd.explicit ? ' · indicato da ChatGPT' : '')
+    : (nd.ai || nd.text).replace(/\s+/g, ' ').slice(0, 220) + (nt.note ? '  ✎ ' + nt.note.slice(0, 60) : '');
+  $('cStar').textContent = nt.star ? '★' : '☆';
+  $('card').style.display = 'block';
+  try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
+}
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function openReader(i) {
+  const nd = graph.nodes[i], nt = noteOf(nd), box = $('content');
+  let h = '';
+  if (nd.type === 'c') {
+    h = '<h2>' + esc(nd.label) + '</h2><p>Tema: ' + esc(nd.theme) + ' · compare in ' + nd.ts.length + ' scambi.</p><h3>SCAMBI COLLEGATI</h3>';
+    nd.ts.forEach(ti => { h += '<span class="chip2" data-go="' + ti + '">' + esc(graph.nodes[ti].label.slice(0, 50)) + '</span>'; });
+  } else {
+    h = '<h2>' + esc(nd.label) + '</h2><p><small>Conversazione: ' + esc(nd.conv) + ' · scambio ' + (nd.idx + 1) + ' · tema: ' + esc(nd.theme) + '</small></p>';
+    if (nd.user) h += '<div class="msg u">' + esc(nd.user) + '</div>';
+    if (nd.ai) h += '<div class="msg">' + esc(nd.ai) + '</div>';
+    h += '<h3>CONCETTI</h3>'; nd.cw.forEach(([ci]) => { h += '<span class="chip2" data-go="' + ci + '">' + esc(graph.nodes[ci].label) + '</span>'; });
+  }
+  h += '<h3>LA TUA NOTA</h3><textarea id="noteBox" placeholder="Scrivi qui un appunto personale…">' + esc(nt.note || '') + '</textarea>';
+  box.innerHTML = h; $('reader').style.display = 'flex';
+  const nb = $('noteBox');
+  if (nb) nb.oninput = () => { const k = keyOfNode(nd); lib.notes[k] = Object.assign(lib.notes[k] || {}, { note: nb.value }); clearTimeout(openReader.h); openReader.h = setTimeout(saveLib, 600); };
+  Array.from(box.querySelectorAll('[data-go]')).forEach(el => { el.onclick = () => { $('reader').style.display = 'none'; select(Number(el.dataset.go)); }; });
+}
+$('cRead').onclick = () => { if (sel >= 0) openReader(sel); };
+$('cStar').onclick = () => { if (sel < 0) return; const nd = graph.nodes[sel], k = keyOfNode(nd); lib.notes[k] = Object.assign(lib.notes[k] || {}, { star: !noteOf(nd).star }); saveLib(); select(sel); };
+$('cIso').onclick = () => { if (sel < 0) return; if (isolateSet) { isolateSet = null; return; } isolateSet = new Set([sel, ...graph.adj[sel]]); };
+$('readerX').onclick = () => { $('reader').style.display = 'none'; };
+$('reader').addEventListener('click', e => { if (e.target === $('reader')) $('reader').style.display = 'none'; });
+
+// ====== PULSANTI ======
+const overlays = ['welcome', 'lib', 'paste', 'pick', 'tools', 'reader'];
+const openOv = id => { $(id).style.display = 'flex'; }, closeOv = id => { $(id).style.display = 'none'; };
+overlays.forEach(id => { const x = $(id).querySelector('.x'); if (x) x.onclick = () => closeOv(id); });
+function renderLib() {
+  const box = $('libList'); box.innerHTML = '';
+  if (!lib.convs.length) { box.textContent = 'L\'archivio è vuoto. Aggiungi una conversazione.'; return; }
+  lib.convs.forEach(c => {
+    const row = document.createElement('div'); row.className = 'item';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = c.on; cb.onchange = () => { c.on = cb.checked; saveLib(); rebuild(true); };
+    const nm = document.createElement('div'); nm.className = 'n'; nm.textContent = c.title; const sm = document.createElement('small'); sm.textContent = c.messages.length + ' messaggi'; nm.appendChild(sm);
+    const del = document.createElement('button'); del.textContent = '✕'; del.onclick = () => { lib.convs = lib.convs.filter(x => x !== c); saveLib(); rebuild(true); renderLib(); };
+    row.append(cb, nm, del); box.appendChild(row);
+  });
+}
+$('bLib').onclick = () => { renderLib(); openOv('lib'); };
+$('bTools').onclick = () => { $('tInstr').value = INSTRUCTIONS; $('tBook').value = bookmarkletCode(); openOv('tools'); };
+$('wTools').onclick = () => { closeOv('welcome'); $('bTools').onclick(); };
+$('wPaste').onclick = () => { closeOv('welcome'); openOv('paste'); };
+$('wDemo').onclick = () => { closeOv('welcome'); addMany([demoConversation()]); };
+$('aPaste').onclick = () => { closeOv('lib'); openOv('paste'); };
+$('pAdd').onclick = () => {
+  const list = parseAny($('pText').value, $('pTitle').value.trim());
+  if (!list.length) { toast('Non ho trovato nessuna conversazione nel testo.'); return; }
+  closeOv('paste'); $('pText').value = ''; $('pTitle').value = ''; offer(list);
+};
+$('aClip').onclick = async () => {
+  try { const t = await navigator.clipboard.readText(); const list = parseAny(t, ''); if (!list.length) { toast('Negli appunti non c\'è nessuna conversazione.'); return; } closeOv('lib'); offer(list); }
+  catch (e) { toast('Non posso leggere gli appunti: usa "Incolla testo".'); }
+};
+$('aFile').onclick = () => $('file').click();
+$('file').onchange = e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { const list = parseAny(String(r.result), f.name.replace(/\.[^.]+$/, '')); if (!list.length) toast('Nessuna conversazione trovata nel file.'); else { closeOv('lib'); offer(list); } };
+  r.readAsText(f); e.target.value = '';
+};
+function offer(list) {                        // molte conversazioni: scegli quali aggiungere
+  if (list.length <= 3) { addMany(list); return; }
+  const box = $('pickList'); box.innerHTML = ''; const chosen = list.map((_, i) => i >= list.length - 8);   // di default le ultime 8
+  list.forEach((c, i) => {
+    const row = document.createElement('div'); row.className = 'item';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = chosen[i]; cb.onchange = () => { chosen[i] = cb.checked; };
+    const nm = document.createElement('div'); nm.className = 'n'; nm.textContent = c.title; const sm = document.createElement('small'); sm.textContent = c.messages.length + ' messaggi'; nm.appendChild(sm);
+    row.append(cb, nm); box.appendChild(row);
+  });
+  $('pickAdd').onclick = () => { closeOv('pick'); addMany(list.filter((_, i) => chosen[i])); };
+  openOv('pick');
+}
+$('aClear').onclick = () => { if (!confirm('Cancellare tutte le conversazioni e le note salvate in questo browser?')) return; lib = { convs:[], notes:{} }; saveLib(); rebuild(); renderLib(); };
+function exportMap() {
+  const blob = new Blob([JSON.stringify({ app:'atlante4d-conoscenza', version:1, lib }, null, 1)], { type:'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'atlante4d-mappa.json'; document.body.appendChild(a); a.click(); a.remove();
+  toast('Mappa esportata.');
+}
+$('bExport').onclick = exportMap; $('aExport') && ($('aExport').onclick = exportMap);
+$('aImport').onclick = () => { $('file').onchange = e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader();
+  r.onload = () => { try { const d = JSON.parse(String(r.result)); if (d.app !== 'atlante4d-conoscenza' || !d.lib) throw new Error('x'); (d.lib.convs || []).forEach(c => addConv(c)); Object.assign(lib.notes, d.lib.notes || {}); saveLib(); rebuild(true); renderLib(); toast('Mappa importata.'); }
+    catch (err) { toast('Questo non è un file di mappa dell\'Atlante.'); } };
+  r.readAsText(f); e.target.value = ''; restoreFileHandler(); }; $('file').click(); };
+function restoreFileHandler() { $('file').onchange = fileHandler; }
+const fileHandler = $('file').onchange; 
+$('tCopyI').onclick = () => copyText($('tInstr'), 'Istruzioni copiate.');
+$('tCopyB').onclick = () => copyText($('tBook'), 'Segnalibro copiato.');
+function copyText(el, msg) {
+  el.select(); el.setSelectionRange(0, 99999);
+  try { if (navigator.clipboard) navigator.clipboard.writeText(el.value); else document.execCommand('copy'); toast(msg); } catch (e) { toast('Tieni premuto sul testo per copiarlo.'); }
+}
+$('bPlay').onclick = () => { if (!graph) return; if (!playing) { if (timeCut >= 1) timeCut = 0; playing = true; } else playing = false; $('bPlay').classList.toggle('on', playing); };
+$('tl').oninput = e => { timeCut = Number(e.target.value) / 1000; playing = false; $('bPlay').classList.remove('on'); };
+$('bFind').onclick = () => { const s = $('search'); const show = s.style.display !== 'block'; s.style.display = show ? 'block' : 'none'; if (show) $('q').focus(); else { $('q').value = ''; query = ''; } };
+$('q').oninput = e => { query = e.target.value.trim().toLowerCase(); };
+$('q').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); flyToMatches(); $('q').blur(); } };
+function matches() { if (!graph || !query) return []; const out = []; graph.nodes.forEach((nd, i) => { if (nd.label.toLowerCase().includes(query) || (nd.text && nd.text.toLowerCase().includes(query))) out.push(i); }); return out; }
+function flyToMatches() {
+  const m = matches(); if (!m.length) { toast('Nessun risultato.'); return; }
+  const c = new THREE.Vector3(); m.forEach(i => { c.x += X[i]; c.y += Y[i]; c.z += Z[i]; }); c.multiplyScalar(1 / m.length);
+  goalLook.copy(c); radiusGoal = clamp(Math.max(16, radiusGoal * 0.6), 12, 60);
+}
+$('bView').onclick = () => { viewIdx = (viewIdx + 1) % VIEWS.length; setViewLabel(); goalXW = VIEWS[viewIdx][1]; goalYW = VIEWS[viewIdx][2]; goalExt = VIEWS[viewIdx][3]; $('sExt').value = goalExt; ext = goalExt; $('vExt').textContent = ext.toFixed(1); };
+$('bGear').onclick = () => { const s = $('sheet'); s.style.display = s.style.display === 'block' ? 'none' : 'block'; };
+$('sRot').oninput = e => { rotAmp = Number(e.target.value); $('vRot').textContent = rotAmp.toFixed(1); };
+$('sExt').oninput = e => { ext = goalExt = Number(e.target.value); $('vExt').textContent = ext.toFixed(1); };
+$('bLabels').onclick = () => { showLabels = !showLabels; $('bLabels').textContent = 'ETICHETTE: ' + (showLabels ? 'SI' : 'NO'); };
+$('bShuffle').onclick = () => { if (!graph) return; settle(graph); fitRadius(); };
+$('bReset4').onclick = () => { userXW = userYW = goalXW = goalYW = 0; viewIdx = 0; setViewLabel(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') { overlays.forEach(closeOv); $('sheet').style.display = 'none'; select(-1); } });
+
+// ====== RICEZIONE DAL SEGNALIBRO DI CHATGPT ======
+const ALLOWED = ['https://chatgpt.com', 'https://chat.openai.com'];
+addEventListener('message', e => {
+  if (!ALLOWED.includes(e.origin) || !e.data) return;
+  if (e.data.type === 'atlas-ping') { try { e.source.postMessage({ type:'atlas-ready' }, e.origin); } catch (x) {} return; }
+  if (e.data.type === 'atlas-data' && e.data.payload) {
+    const p = e.data.payload;
+    if (!p || !Array.isArray(p.messages)) return;
+    const msgs = p.messages.slice(0, 600).filter(m => m && typeof m.text === 'string' && m.text.trim())
+      .map(m => ({ role: m.role === 'user' || m.role === 'assistant' ? m.role : 'note', text: m.text.trim() }));
+    if (msgs.length) { overlays.forEach(closeOv); addMany([{ title:String(p.title || 'Conversazione ChatGPT').replace(/\s*[-|·]\s*ChatGPT\s*$/i, ''), source:String(p.source || ''), messages:msgs }]); }
+  }
+});
+try { if (window.opener) window.opener.postMessage({ type:'atlas-ready' }, '*'); } catch (e) {}
+
+// ====== LOOP ======
+const DW = 22, dummyV = new THREE.Vector3();
+let T = 0, last = performance.now(), frame = 0, lastStat = '';
+function smooth01(v) { v = clamp01(v); return v * v * (3 - 2 * v); }
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = clamp((now - last) / 1000, 0, 0.05); last = now; T += dt; idle += dt; frame++;
+  // camera
+  if (mode !== 'orbit') { theta += vTheta; phi = clamp(phi + vPhi, 0.2, Math.PI - 0.2); vTheta *= 0.94; vPhi *= 0.94; } else { vTheta *= 0.8; vPhi *= 0.8; }
+  if (ptrs.size === 0 && idle > 4) theta += 0.04 * dt;
+  userXW += (goalXW - userXW) * Math.min(1, dt * 3); userYW += (goalYW - userYW) * Math.min(1, dt * 3);
+  camLook.lerp(goalLook, 0.08); radius += (radiusGoal - radius) * 0.07;
+  camera.position.set(camLook.x + radius * Math.sin(phi) * Math.sin(theta), camLook.y + radius * Math.cos(phi), camLook.z + radius * Math.sin(phi) * Math.cos(theta));
+  camera.lookAt(camLook);
+  if (playing) { timeCut += dt / 14; if (timeCut >= 1) { timeCut = 1; playing = false; $('bPlay').classList.remove('on'); } $('tl').value = Math.round(timeCut * 1000); }
+  const lab = timeCut >= 1 ? 'tutto' : Math.round(timeCut * 100) + '%'; if (lab !== lastStat) { $('tlab').textContent = lab; lastStat = lab; }
+  if (!graph || !sprites.length) { renderer.render(scene, camera); return; }
+  // simulazione a forze (si assesta in circa mezzo secondo)
+  if (graph.iter < 420) { const per = graph.nodes.length > 150 ? 2 : 4; for (let k = 0; k < per; k++) layoutTick(graph, Math.max(0.04, 1 - graph.iter / 420)); graph.iter += per; }
+  // proiezione 4D: il tempo e' la quarta coordinata
+  const nodes = graph.nodes, P = graph.P, n = nodes.length;
+  const a1 = userXW + rotAmp * 0.45 * Math.sin(T * 0.25), a2 = userYW + rotAmp * 0.3 * Math.sin(T * 0.17 + 1);
+  const c1 = Math.cos(a1), s1 = Math.sin(a1), c2 = Math.cos(a2), s2 = Math.sin(a2), WM = 7 * ext;
+  const hits = query ? new Set(matches()) : null;
+  for (let i = 0; i < n; i++) {
+    const nd = nodes[i], x = P[i*3], y = P[i*3+1], z = P[i*3+2], w = (nd.t * 2 - 1) * WM;
+    const x2 = x * c1 - w * s1, w2 = x * s1 + w * c1, y2 = y * c2 - w2 * s2, w3 = y * s2 + w2 * c2;
+    const f = Math.min(3.6, DW / Math.max(6, DW - w3));
+    X[i] = x2 * f; Y[i] = y2 * f; Z[i] = z * f; Dp[i] = w3;
+    vis[i] = timeCut >= nd.t ? 1 : clamp01(1 - (nd.t - timeCut) / 0.05);
+    dim[i] = (isolateSet && !isolateSet.has(i)) || (hits && !hits.has(i)) ? 0.12 : 1;
+    const k = clamp01(0.5 + w3 / (2 * Math.max(4, WM + 6))), st = noteOf(nd).star;
+    const sp = sprites[i], sz = nd.size * (0.35 + 0.65 * vis[i]) * (1 + (nd.type === 'c' ? 0.07 * Math.sin(T * 1.4 + i) : 0));
+    sp.position.set(X[i], Y[i], Z[i]); sp.scale.set(sz * 2.4, sz * 2.4, 1);
+    sp.material.opacity = vis[i] * dim[i] * (0.4 + 0.6 * k);
+    if (st) sp.material.color.setHex(0xffd76a); else sp.material.color.setHSL(nd.hue, nd.type === 'c' ? 0.7 : 0.55, nd.type === 'c' ? 0.62 : 0.66);
+    const lb = labels[i];
+    if (lb) { lb.visible = showLabels && vis[i] > 0.6; lb.position.set(X[i], Y[i] + nd.size * 1.05 + 0.9, Z[i]); lb.material.opacity = vis[i] * dim[i]; }
+  }
+  const E = graph.edges, KC = { tc:0.5, cc:0.95, seq:0.28, sim:0.38 };
+  for (let j = 0; j < E.length; j++) {
+    const e = E[j], a = e.a, b = e.b, o = j * 6, it = Math.min(vis[a], vis[b]) * Math.min(dim[a], dim[b]) * KC[e.kind] * (0.45 + 0.55 * clamp01(0.5 + (Dp[a] + Dp[b]) / 24));
+    linePos[o] = X[a]; linePos[o+1] = Y[a]; linePos[o+2] = Z[a]; linePos[o+3] = X[b]; linePos[o+4] = Y[b]; linePos[o+5] = Z[b];
+    let r, g, bl;
+    if (e.kind === 'cc') { r = 1; g = 0.84; bl = 0.42; }
+    else if (e.kind === 'seq') { r = 0.75; g = 0.8; bl = 1; }
+    else if (e.kind === 'sim') { r = 0.3; g = 0.88; bl = 0.8; }
+    else { tmpC.setHSL(nodes[b].hue, 0.65, 0.6); r = tmpC.r; g = tmpC.g; bl = tmpC.b; }
+    lineCol[o] = lineCol[o+3] = r * it; lineCol[o+1] = lineCol[o+4] = g * it; lineCol[o+2] = lineCol[o+5] = bl * it;
+  }
+  lineSeg.geometry.attributes.position.needsUpdate = true; lineSeg.geometry.attributes.color.needsUpdate = true;
+  if (sel >= 0 && sprites[sel]) { ringSel.position.copy(sprites[sel].position); const k = 3.6 + 0.4 * Math.sin(T * 3) + nodes[sel].size; ringSel.scale.set(k, k, 1); }
+  renderer.render(scene, camera);
+}
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// ====== AVVIO ======
+rebuild();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
