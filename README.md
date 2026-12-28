@@ -1,11 +1,13 @@
 # Atlante 4D · Conoscenza
 
-Opera NETART che trasforma le conversazioni con un’IA in una mappa spaziale. Il tempo è la quarta dimensione.
+Opera NETART che presenta i governi italiani dal 1943 a oggi come una mappa spaziale, con il tempo come quarta dimensione. Non è un sito del governo.
 
 ## Come si usa
-1. Apri `index.html` (o il sito pubblicato) in un browser aggiornato. Serve la connessione per caricare Three.js da unpkg.com.
-2. Tocca **Prova con un esempio**, oppure **Incolla una conversazione**.
-3. Esplora la mappa, usa **Riavvolgi** per vederla crescere e **Esporta mappa** per salvarla.
+1. Apri il sito in un browser aggiornato. Serve la connessione per caricare Three.js da unpkg.com.
+2. Tocca un solido, poi **Leggi**, per raggiungere l’elenco ufficiale su governo.it.
+3. **☰** apre l’archivio e **⚙** il collegamento con ChatGPT: aggiungendo una conversazione, la mappa mostra quella. Togli tutte le spunte per tornare ai governi.
+
+Nomi e date nella mappa sono inseriti dall’autore dell’opera: fa fede la fonte ufficiale.
 
 ## Privacy
 Le conversazioni sono elaborate nel browser e non vengono inviate dall’opera a un server. Il caricamento di librerie e l’hosting del sito comportano comunque richieste a servizi terzi.
